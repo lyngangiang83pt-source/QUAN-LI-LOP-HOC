@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { Student } from '../../../types';
 import { GameshowWheelCanvas } from './GameshowWheelCanvas';
 import { audioService } from '../../../services/audioService';
+import { getStudentAssessment } from '../../../constants/classroomData';
 import {
   X,
   Sparkles,
@@ -11,6 +12,7 @@ import {
   Users,
   CheckCircle2,
   Flame,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface GameshowLuckyWheelModalProps {
@@ -19,6 +21,7 @@ interface GameshowLuckyWheelModalProps {
   students: Student[];
   className: string;
   onApplyBonusScore?: (studentId: string, pts: number, reason: string) => void;
+  initialOnlyNotPassed?: boolean;
 }
 
 export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = ({
@@ -26,12 +29,21 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
   onClose,
   students = [],
   className,
+  initialOnlyNotPassed = false,
 }) => {
-  // --- TÙY CHỌN DANH SÁCH HỌC SINH (CHỐNG TRÙNG LẶP / LẶP LẠI) ---
+  // --- TÙY CHỌN DANH SÁCH HỌC SINH (CHỐNG TRÙNG LẶP / LẶP LẠI / CHỈ QUAY CHƯA ĐẠT) ---
   const [filterMode, setFilterMode] = useState<'all' | 'present_only'>('present_only');
   const [allowRepeatSpun, setAllowRepeatSpun] = useState<boolean>(false);
+  const [onlyNotPassed, setOnlyNotPassed] = useState<boolean>(initialOnlyNotPassed);
   const [spunStudentIds, setSpunStudentIds] = useState<string[]>([]);
   const [soundMuted, setSoundMuted] = useState<boolean>(audioService.isMuted());
+
+  // Đồng bộ chế độ ban đầu khi mở modal
+  useEffect(() => {
+    if (isOpen) {
+      setOnlyNotPassed(initialOnlyNotPassed);
+    }
+  }, [isOpen, initialOnlyNotPassed]);
 
   // --- TRẠNG THÁI VẬT LÝ VÒNG QUAY ---
   const [rotation, setRotation] = useState<number>(0);
@@ -57,13 +69,19 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
     return students.filter((s) => (s.points || 0) < 20);
   }, [students]);
 
-  // Lọc danh sách học sinh tham gia vòng quay (Đã lọc < 20đ và theo chuyên cần)
+  // Lọc danh sách học sinh Chưa đạt (Dưới 10 điểm hoặc bị hạ bậc theo Thông tư 22)
+  const notPassedStudents = useMemo(() => {
+    return students.filter((s) => getStudentAssessment(s).level === 'not_passed');
+  }, [students]);
+
+  // Lọc danh sách học sinh tham gia vòng quay (theo chế độ Chưa đạt và theo chuyên cần)
   const poolStudents = useMemo(() => {
+    const baseSource = onlyNotPassed ? notPassedStudents : under20Students;
     if (filterMode === 'present_only') {
-      return under20Students.filter((s) => s.attendance !== 'absent');
+      return baseSource.filter((s) => s.attendance !== 'absent');
     }
-    return under20Students;
-  }, [under20Students, filterMode]);
+    return baseSource;
+  }, [under20Students, notPassedStudents, onlyNotPassed, filterMode]);
 
   // Danh sách các ứng viên thực tế trên vòng quay (Hỗ trợ tùy chọn Cho phép lặp lại học sinh)
   const activeCandidates = useMemo(() => {
@@ -238,9 +256,18 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                   LỚP {className}
                 </span>
               </h2>
-              <p className="text-xs text-slate-300">
-                Chỉ quay học sinh dưới 20 điểm (&lt; 20đ) • {allowRepeatSpun ? 'Cho phép lặp lại học sinh' : 'Chống trùng lặp lượt quay'}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
+                {onlyNotPassed ? (
+                  <span className="text-rose-300 font-extrabold flex items-center gap-1 bg-rose-500/20 px-2 py-0.5 rounded-full border border-rose-400/40">
+                    <AlertTriangle size={12} className="animate-pulse" />
+                    <span>Chỉ quay học sinh Chưa đạt (&lt; 10đ)</span>
+                  </span>
+                ) : (
+                  <span>Chỉ quay học sinh dưới 20 điểm (&lt; 20đ)</span>
+                )}
+                <span>•</span>
+                <span>{allowRepeatSpun ? 'Cho phép lặp lại' : 'Chống trùng lặp lượt quay'}</span>
+              </div>
             </div>
           </div>
 
@@ -279,7 +306,7 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col items-center justify-center">
           <div className="w-full flex flex-col items-center">
             
-            {/* Thanh lọc chế độ tham gia & Tùy chọn lặp lại */}
+            {/* Thanh lọc chế độ tham gia & Tùy chọn lặp lại / Quay HS Chưa đạt */}
             <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
               <div className="bg-slate-800/80 p-1 rounded-2xl border border-white/15 flex items-center gap-1 text-xs">
                 <button
@@ -292,7 +319,13 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                   }`}
                 >
                   <Users size={14} />
-                  <span>Có mặt & đi muộn ({under20Students.filter((s) => s.attendance !== 'absent').length} em &lt; 20đ)</span>
+                  <span>
+                    Có mặt & đi muộn (
+                    {onlyNotPassed
+                      ? notPassedStudents.filter((s) => s.attendance !== 'absent').length
+                      : under20Students.filter((s) => s.attendance !== 'absent').length}{' '}
+                    em {onlyNotPassed ? 'Chưa đạt' : '< 20đ'})
+                  </span>
                 </button>
 
                 <button
@@ -304,9 +337,47 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  <span>Toàn bộ danh sách ({under20Students.length} em &lt; 20đ)</span>
+                  <span>
+                    Toàn bộ danh sách ({onlyNotPassed ? notPassedStudents.length : under20Students.length} em{' '}
+                    {onlyNotPassed ? 'Chưa đạt' : '< 20đ'})
+                  </span>
                 </button>
               </div>
+
+              {/* Nút tick chọn: Chỉ quay học sinh Chưa đạt */}
+              <button
+                type="button"
+                onClick={() => {
+                  setOnlyNotPassed((prev) => !prev);
+                  audioService.play('plus');
+                }}
+                disabled={isSpinning}
+                className={`px-3.5 py-1.5 rounded-2xl font-black text-xs transition-all flex items-center gap-1.5 border shadow-sm active:scale-95 ${
+                  onlyNotPassed
+                    ? 'bg-gradient-to-r from-rose-500 via-rose-600 to-red-600 text-white border-rose-300 ring-2 ring-rose-400/60 scale-105 shadow-rose-500/30'
+                    : 'bg-slate-800/90 text-slate-300 hover:text-white hover:bg-slate-800 border-white/20'
+                }`}
+                title={onlyNotPassed ? 'Đang BẬT chỉ quay học sinh Chưa đạt (Bấm để tắt)' : 'Đang TẮT chỉ quay học sinh Chưa đạt (Bấm để bật)'}
+              >
+                <span className="text-sm">{onlyNotPassed ? '✅' : '⚪'}</span>
+                <span className="flex items-center gap-1">
+                  <span>Quay HS Chưa đạt</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                      onlyNotPassed ? 'bg-white text-rose-700' : 'bg-rose-500/30 text-rose-300 border border-rose-400/30'
+                    }`}
+                  >
+                    {notPassedStudents.length} em
+                  </span>
+                </span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-md font-extrabold uppercase ${
+                    onlyNotPassed ? 'bg-slate-950/30 text-white' : 'bg-slate-700 text-slate-300'
+                  }`}
+                >
+                  {onlyNotPassed ? 'Bật' : 'Tắt'}
+                </span>
+              </button>
 
               {/* Nút click chọn: Lặp lại học sinh */}
               <button
@@ -348,10 +419,11 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
             <div className="text-center mb-1 flex items-center gap-3 text-xs text-slate-300">
               <span className="font-semibold">
                 🎯 Trên vòng quay:{' '}
-                <strong className="text-amber-300 font-extrabold text-sm">
+                <strong className={`font-extrabold text-sm ${onlyNotPassed ? 'text-rose-300' : 'text-amber-300'}`}>
                   {activeCandidates.length}
                 </strong>{' '}
-                học sinh &lt; 20đ {allowRepeatSpun ? '(chế độ lặp lại)' : '(chống trùng lặp)'}
+                {onlyNotPassed ? 'học sinh CHƯA ĐẠT (< 10đ)' : 'học sinh < 20đ'}{' '}
+                {allowRepeatSpun ? '(chế độ lặp lại)' : '(chống trùng lặp)'}
               </span>
               <span>•</span>
               <span className="text-slate-400">
@@ -369,6 +441,40 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                 <p className="text-xs text-slate-200">
                   Tất cả các bạn học sinh trong danh sách đều đã hoàn thành mục tiêu điểm số. Không còn học sinh nào dưới 20 điểm để quay.
                 </p>
+              </div>
+            ) : onlyNotPassed && notPassedStudents.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-teal-500/20 to-emerald-500/20 border-2 border-emerald-400/50 text-center max-w-lg mx-auto my-6 animate-scaleUp">
+                <div className="text-4xl mb-2">🎉👏🌟</div>
+                <h3 className="text-emerald-300 font-black text-lg mb-1">
+                  LỚP KHÔNG CÓ HỌC SINH NÀO CHƯA ĐẠT!
+                </h3>
+                <p className="text-xs text-slate-200 mb-3">
+                  Tất cả các em học sinh trong lớp đều đã đạt từ mức "Đạt" trở lên (&ge; 10 điểm và chuyên cần tốt).
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOnlyNotPassed(false)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition-all"
+                >
+                  Quay lại chế độ tất cả học sinh (&lt; 20đ)
+                </button>
+              </div>
+            ) : onlyNotPassed && notPassedStudents.length > 0 && poolStudents.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-rose-500/20 border-2 border-rose-400/50 text-center max-w-lg mx-auto my-6 animate-scaleUp">
+                <div className="text-4xl mb-2">⚠️📋</div>
+                <h3 className="text-rose-300 font-black text-lg mb-1">
+                  TẤT CẢ {notPassedStudents.length} HỌC SINH CHƯA ĐẠT ĐỀU ĐANG VẮNG MẶT!
+                </h3>
+                <p className="text-xs text-slate-200 mb-3">
+                  Chế độ hiện tại chỉ quay các bạn có mặt. Thầy/Cô có thể chuyển sang "Toàn bộ danh sách" để quay cả bạn vắng.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode('all')}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-black text-xs shadow-lg hover:scale-105 active:scale-95 transition-all"
+                >
+                  Chuyển sang "Toàn bộ danh sách"
+                </button>
               </div>
             ) : (
               <>
@@ -411,26 +517,50 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                         )}
                       </button>
 
-                      {/* Nút click chọn Lặp lại học sinh đặt ngay dưới nút Quay */}
-                      <button
-                        type="button"
-                        onClick={() => setAllowRepeatSpun((prev) => !prev)}
-                        disabled={isSpinning}
-                        className={`px-3.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border active:scale-95 shadow-xs ${
-                          allowRepeatSpun
-                            ? 'bg-amber-400/25 text-amber-300 border-amber-400/50 hover:bg-amber-400/35'
-                            : 'bg-slate-800/70 text-slate-400 border-white/10 hover:bg-slate-800 hover:text-slate-200'
-                        }`}
-                        title="Click để bật / tắt lặp lại học sinh đã quay"
-                      >
-                        <span>{allowRepeatSpun ? '✅' : '⚪'}</span>
-                        <span>Lặp lại học sinh: <strong>{allowRepeatSpun ? 'ĐANG BẬT' : 'ĐANG TẮT'}</strong></span>
-                      </button>
+                      {/* Cụm tùy chọn tick chọn dưới nút Quay */}
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {/* Nút click chọn Lặp lại học sinh */}
+                        <button
+                          type="button"
+                          onClick={() => setAllowRepeatSpun((prev) => !prev)}
+                          disabled={isSpinning}
+                          className={`px-3.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border active:scale-95 shadow-xs ${
+                            allowRepeatSpun
+                              ? 'bg-amber-400/25 text-amber-300 border-amber-400/50 hover:bg-amber-400/35'
+                              : 'bg-slate-800/70 text-slate-400 border-white/10 hover:bg-slate-800 hover:text-slate-200'
+                          }`}
+                          title="Click để bật / tắt lặp lại học sinh đã quay"
+                        >
+                          <span>{allowRepeatSpun ? '✅' : '⚪'}</span>
+                          <span>Lặp lại học sinh: <strong>{allowRepeatSpun ? 'ĐANG BẬT' : 'ĐANG TẮT'}</strong></span>
+                        </button>
+
+                        {/* Nút click chọn Quay học sinh Chưa đạt */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlyNotPassed((prev) => !prev);
+                            audioService.play('plus');
+                          }}
+                          disabled={isSpinning}
+                          className={`px-3.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border active:scale-95 shadow-xs ${
+                            onlyNotPassed
+                              ? 'bg-rose-500/30 text-rose-200 border-rose-400/60 hover:bg-rose-500/40'
+                              : 'bg-slate-800/70 text-slate-400 border-white/10 hover:bg-slate-800 hover:text-slate-200'
+                          }`}
+                          title="Click để bật / tắt chỉ quay học sinh Chưa đạt"
+                        >
+                          <span>{onlyNotPassed ? '✅' : '⚪'}</span>
+                          <span>Quay HS Chưa đạt: <strong>{onlyNotPassed ? `ĐANG BẬT (${notPassedStudents.length} em)` : 'ĐANG TẮT'}</strong></span>
+                        </button>
+                      </div>
                     </>
                   ) : (
                     <div className="p-4 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-center animate-scaleUp">
                       <p className="text-amber-200 font-bold text-sm mb-2">
-                        🎉 Tất cả học sinh dưới 20 điểm trong danh sách đã được quay trúng!
+                        {onlyNotPassed
+                          ? '🎉 Tất cả học sinh Chưa đạt trong danh sách đã được quay trúng!'
+                          : '🎉 Tất cả học sinh dưới 20 điểm trong danh sách đã được quay trúng!'}
                       </p>
                       <div className="flex flex-wrap items-center justify-center gap-2">
                         <button
@@ -448,6 +578,15 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                         >
                           <span>🔁 Bật lặp lại học sinh</span>
                         </button>
+                        {onlyNotPassed && (
+                          <button
+                            type="button"
+                            onClick={() => setOnlyNotPassed(false)}
+                            className="px-4 py-2.5 rounded-xl bg-sky-500/30 hover:bg-sky-500/40 text-sky-200 border border-sky-400/30 font-bold text-xs transition-all flex items-center gap-1.5"
+                          >
+                            <span>👥 Quay toàn bộ HS &lt; 20đ</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -528,10 +667,16 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                   Mã số: <span className="text-amber-300 font-mono">{winner.id}</span> • Điểm hiện tại:{' '}
                   <span className="text-emerald-400 font-bold">{winner.points} điểm</span>
                 </div>
+                {getStudentAssessment(winner).level === 'not_passed' && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold animate-pulse">
+                    <span>⚠️</span>
+                    <span>Học sinh Chưa đạt ({winner.points}đ) - Cơ hội trả lời bài để gỡ điểm! ⭐</span>
+                  </div>
+                )}
               </div>
 
-              {/* Tùy chọn click lặp lại học sinh ngay trong popup chiến thắng */}
-              <div className="flex justify-center my-3">
+              {/* Tùy chọn click lặp lại học sinh & quay HS Chưa đạt ngay trong popup chiến thắng */}
+              <div className="flex flex-wrap justify-center gap-2 my-3">
                 <button
                   type="button"
                   onClick={() => setAllowRepeatSpun((prev) => !prev)}
@@ -544,6 +689,23 @@ export const GameshowLuckyWheelModal: React.FC<GameshowLuckyWheelModalProps> = (
                 >
                   <span>{allowRepeatSpun ? '✅' : '⚪'}</span>
                   <span>Lặp lại học sinh: <strong>{allowRepeatSpun ? 'ĐANG BẬT' : 'ĐANG TẮT'}</strong></span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyNotPassed((prev) => !prev);
+                    audioService.play('plus');
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border active:scale-95 ${
+                    onlyNotPassed
+                      ? 'bg-rose-500/30 text-rose-200 border-rose-400/50 hover:bg-rose-500/40 shadow-xs'
+                      : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-slate-200'
+                  }`}
+                  title="Click để bật / tắt chỉ quay học sinh Chưa đạt"
+                >
+                  <span>{onlyNotPassed ? '✅' : '⚪'}</span>
+                  <span>Quay HS Chưa đạt: <strong>{onlyNotPassed ? `ĐANG BẬT (${notPassedStudents.length} em)` : 'ĐANG TẮT'}</strong></span>
                 </button>
               </div>
 

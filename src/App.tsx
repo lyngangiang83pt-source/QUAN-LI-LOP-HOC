@@ -67,6 +67,7 @@ export const App: React.FC = () => {
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
   const [isClassPenaltyModalOpen, setIsClassPenaltyModalOpen] = useState(false);
   const [isGameshowWheelOpen, setIsGameshowWheelOpen] = useState(false);
+  const [wheelInitialOnlyNotPassed, setWheelInitialOnlyNotPassed] = useState(false);
   const [isLeaderboardModalOpen, setIsLeaderboardModalOpen] = useState(false);
   const [isSpotlightModalOpen, setIsSpotlightModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -135,7 +136,10 @@ export const App: React.FC = () => {
         onSelectClass={(id) => switchClass(id, false)}
         onOpenClassModal={() => setIsClassModalOpen(true)}
         onEditClassInfo={handleEditClassInfo}
-        onOpenGameshowWheelModal={() => setIsGameshowWheelOpen(true)}
+        onOpenGameshowWheelModal={(onlyNotPassed = false) => {
+          setWheelInitialOnlyNotPassed(onlyNotPassed);
+          setIsGameshowWheelOpen(true);
+        }}
         onOpenLeaderboardModal={() => {
           setCurrentFilter('top');
           setIsLeaderboardModalOpen(true);
@@ -239,6 +243,7 @@ export const App: React.FC = () => {
         students={students}
         className={currentClass.name}
         onApplyBonusScore={updateScore}
+        initialOnlyNotPassed={wheelInitialOnlyNotPassed}
       />
 
       <LeaderboardModal

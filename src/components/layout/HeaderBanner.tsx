@@ -5,6 +5,7 @@ import { StatsGrid } from '../../features/classroom/components/StatsGrid';
 import { SchoolBellButton } from '../../features/classroom/components/SchoolBellButton';
 import { SilenceButton } from '../../features/classroom/components/SilenceButton';
 import { SyncStatusBadge } from '../../features/supabase-sync/components/SyncStatusBadge';
+import { getStudentAssessment } from '../../constants/classroomData';
 import { Sparkles, Trophy, CheckCircle, Zap, MinusCircle, Download, FileSpreadsheet, Gauge, Crown, RotateCcw } from 'lucide-react';
 
 interface HeaderBannerProps {
@@ -20,7 +21,7 @@ interface HeaderBannerProps {
   onOpenClassModal: () => void;
   onEditClassInfo: () => void;
   onOpenWheelModal?: () => void;
-  onOpenGameshowWheelModal?: () => void;
+  onOpenGameshowWheelModal?: (onlyNotPassed?: boolean) => void;
   onOpenLeaderboardModal: () => void;
   onOpenSpotlightModal?: () => void;
   onOpenFindCodeModal?: () => void;
@@ -66,6 +67,9 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
 }) => {
 
   const qualifiedCount = students.filter((s) => (s.points || 0) >= minWheelPoints).length;
+  const notPassedCount = React.useMemo(() => {
+    return students.filter((s) => getStudentAssessment(s).level === 'not_passed').length;
+  }, [students]);
 
   return (
     <header className="bg-gradient-to-r from-sky-600 via-sky-700 to-teal-700 text-white rounded-3xl p-5 md:p-6 shadow-xl mb-6 relative overflow-hidden border border-white/20">
@@ -104,12 +108,24 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
           {onOpenGameshowWheelModal && (
             <button
               type="button"
-              onClick={onOpenGameshowWheelModal}
+              onClick={() => onOpenGameshowWheelModal(false)}
               className="px-4 py-2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500 hover:from-amber-200 hover:to-orange-400 text-slate-950 font-black text-xs md:text-sm border-2 border-white shadow-xl shadow-amber-500/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 animate-pulse"
               title="Mở Vòng quay may mắn Gameshow trực tiếp từ danh sách học sinh"
             >
               <span className="text-base">🎡</span>
               <span>Vòng quay may mắn</span>
+              {notPassedCount > 0 && (
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenGameshowWheelModal(true);
+                  }}
+                  className="ml-1 px-1.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black shadow-xs transition-transform hover:scale-110 active:scale-95"
+                  title={`Lớp đang có ${notPassedCount} học sinh Chưa đạt (< 10đ). Bấm vào đây để mở ngay vòng quay cho nhóm Chưa đạt!`}
+                >
+                  {notPassedCount} Chưa đạt
+                </span>
+              )}
             </button>
           )}
 
