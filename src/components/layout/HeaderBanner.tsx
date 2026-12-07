@@ -1,12 +1,12 @@
 import React from 'react';
-import { ClassItem, Student, SyncStatus } from '../../types';
+import { ClassItem, FilterType, Student, SyncStatus } from '../../types';
 import { ClassPicker } from '../../features/classroom/components/ClassPicker';
 import { StatsGrid } from '../../features/classroom/components/StatsGrid';
 import { SchoolBellButton } from '../../features/classroom/components/SchoolBellButton';
 import { SilenceButton } from '../../features/classroom/components/SilenceButton';
 import { SyncStatusBadge } from '../../features/supabase-sync/components/SyncStatusBadge';
 import { getStudentAssessment } from '../../constants/classroomData';
-import { Sparkles, Trophy, CheckCircle, Zap, MinusCircle, Download, FileSpreadsheet, Gauge, Crown, RotateCcw } from 'lucide-react';
+import { Sparkles, Trophy, CheckCircle, Zap, MinusCircle, Download, FileSpreadsheet, Gauge, Crown, RotateCcw, AlertTriangle } from 'lucide-react';
 
 interface HeaderBannerProps {
   classes: ClassItem[];
@@ -14,6 +14,7 @@ interface HeaderBannerProps {
   currentClass: ClassItem;
   students: Student[];
   syncStatus: SyncStatus;
+  currentFilter?: FilterType;
   minWheelPoints?: number;
   animationsEnabled?: boolean;
   onToggleAnimations?: () => void;
@@ -23,6 +24,7 @@ interface HeaderBannerProps {
   onOpenWheelModal?: () => void;
   onOpenGameshowWheelModal?: (onlyNotPassed?: boolean) => void;
   onOpenLeaderboardModal: () => void;
+  onToggleNotPassedFilter?: () => void;
   onOpenSpotlightModal?: () => void;
   onOpenFindCodeModal?: () => void;
   onOpenImportScoreModal: () => void;
@@ -43,6 +45,7 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
   currentClass,
   students,
   syncStatus,
+  currentFilter,
   minWheelPoints = 20,
   animationsEnabled = true,
   onToggleAnimations,
@@ -52,6 +55,7 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
   onOpenWheelModal,
   onOpenGameshowWheelModal,
   onOpenLeaderboardModal,
+  onToggleNotPassedFilter,
   onOpenSpotlightModal,
   onOpenFindCodeModal,
   onOpenImportScoreModal,
@@ -67,6 +71,9 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
 }) => {
 
   const qualifiedCount = students.filter((s) => (s.points || 0) >= minWheelPoints).length;
+  const under10Count = React.useMemo(() => {
+    return students.filter((s) => (s.points || 0) < 10).length;
+  }, [students]);
   const notPassedCount = React.useMemo(() => {
     return students.filter((s) => getStudentAssessment(s).level === 'not_passed').length;
   }, [students]);
@@ -138,6 +145,40 @@ export const HeaderBanner: React.FC<HeaderBannerProps> = ({
             <Trophy size={16} />
             <span>Top điểm</span>
           </button>
+
+          {/* Nút thống kê & lọc nhanh: Chưa Đạt (<10đ) */}
+          {onToggleNotPassedFilter && (
+            <button
+              type="button"
+              onClick={onToggleNotPassedFilter}
+              className={`px-3.5 py-2 rounded-full font-extrabold text-xs md:text-sm border transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 ${
+                currentFilter === 'not_passed'
+                  ? 'bg-rose-600 text-white border-2 border-white ring-2 ring-rose-300 shadow-xl shadow-rose-600/40 scale-105'
+                  : under10Count > 0
+                  ? 'bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white border-white/40 shadow-lg shadow-rose-500/25'
+                  : 'bg-emerald-500/30 hover:bg-emerald-500/40 text-emerald-100 border-emerald-300/40 shadow-sm'
+              }`}
+              title={
+                currentFilter === 'not_passed'
+                  ? 'Đang lọc học sinh Chưa Đạt (<10đ) — Bấm để hiển thị lại cả lớp'
+                  : `Thống kê lớp có ${under10Count} học sinh Chưa Đạt (<10đ) — Bấm để lọc xem danh sách`
+              }
+            >
+              <AlertTriangle size={15} className={under10Count > 0 ? 'text-yellow-200' : 'text-emerald-200'} />
+              <span>Chưa Đạt (&lt;10đ)</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
+                  currentFilter === 'not_passed'
+                    ? 'bg-white text-rose-700'
+                    : under10Count > 0
+                    ? 'bg-slate-950/30 text-yellow-200'
+                    : 'bg-white/20 text-white'
+                }`}
+              >
+                {under10Count} em
+              </span>
+            </button>
+          )}
 
           {/* Spotlight Ceremony Top 1 Button */}
           {onOpenSpotlightModal && (

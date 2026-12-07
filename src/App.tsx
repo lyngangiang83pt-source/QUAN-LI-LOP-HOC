@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useClassroom } from './hooks/useClassroom';
 import { HeaderBanner } from './components/layout/HeaderBanner';
 import { ControlsBar } from './components/layout/ControlsBar';
@@ -109,6 +109,27 @@ export const App: React.FC = () => {
     showToast(`Đã xuất file Excel (.xlsx) bảng điểm 3 cột lớp ${currentClass.name} thành công! 📥`, 'success');
   };
 
+  const studentGridSectionRef = useRef<HTMLDivElement | null>(null);
+  const under10Count = students.filter((s) => (s.points || 0) < 10).length;
+
+  const handleToggleNotPassedFilter = () => {
+    if (currentFilter === 'not_passed') {
+      setCurrentFilter('all');
+      showToast('Đã hiển thị lại toàn bộ danh sách lớp! 👥', 'info');
+    } else {
+      setCurrentFilter('not_passed');
+      showToast(
+        under10Count > 0
+          ? `⚠️ Đang lọc ${under10Count} học sinh Chưa Đạt (<10đ) để Thầy/Cô theo dõi!`
+          : '🎉 Tuyệt vời! Lớp hiện không có học sinh nào Chưa Đạt (<10đ).',
+        under10Count > 0 ? 'info' : 'success'
+      );
+      setTimeout(() => {
+        studentGridSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
+
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-5 md:py-6">
@@ -130,6 +151,7 @@ export const App: React.FC = () => {
         currentClass={currentClass}
         students={students}
         syncStatus={syncStatus}
+        currentFilter={currentFilter}
         minWheelPoints={20}
         animationsEnabled={animationsEnabled}
         onToggleAnimations={toggleAnimations}
@@ -144,6 +166,7 @@ export const App: React.FC = () => {
           setCurrentFilter('top');
           setIsLeaderboardModalOpen(true);
         }}
+        onToggleNotPassedFilter={handleToggleNotPassedFilter}
         onOpenSpotlightModal={() => setIsSpotlightModalOpen(true)}
         onOpenFindCodeModal={() => setIsFindCodeModalOpen(true)}
         onOpenImportScoreModal={() => setIsImportScoreModalOpen(true)}
@@ -159,17 +182,59 @@ export const App: React.FC = () => {
       />
 
       {/* Controls & Filter Bar */}
-      <ControlsBar
-        currentFilter={currentFilter}
-        searchQuery={searchQuery}
-        minWheelPoints={20}
-        onSetFilter={setCurrentFilter}
-        onSearchChange={setSearchQuery}
-        onOpenImportModal={() => setIsImportModalOpen(true)}
-        onOpenAddModal={() => setIsAddStudentModalOpen(true)}
-        onOpenFindCodeModal={() => setIsFindCodeModalOpen(true)}
-        onOpenTT22Modal={() => handleOpenTT22Modal()}
-      />
+      <div ref={studentGridSectionRef}>
+        <ControlsBar
+          currentFilter={currentFilter}
+          searchQuery={searchQuery}
+          minWheelPoints={20}
+          onSetFilter={setCurrentFilter}
+          onSearchChange={setSearchQuery}
+          onOpenImportModal={() => setIsImportModalOpen(true)}
+          onOpenAddModal={() => setIsAddStudentModalOpen(true)}
+          onOpenFindCodeModal={() => setIsFindCodeModalOpen(true)}
+          onOpenTT22Modal={() => handleOpenTT22Modal()}
+        />
+      </div>
+
+      {/* Active Filter Banner for Not Passed (<10đ) */}
+      {currentFilter === 'not_passed' && (
+        <div className="mb-4 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2 text-xs md:text-sm font-bold text-rose-900">
+            <span className="text-base">⚠️</span>
+            <span>
+              Đang lọc danh sách <strong className="text-rose-700">Chưa Đạt (&lt;10đ)</strong>:{' '}
+              <strong className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
+                {under10Count} em
+              </strong>
+              <span className="hidden sm:inline text-rose-700/80 font-semibold ml-1.5">
+                (Xếp thứ tự điểm từ thấp đến cao để dễ kèm cặp)
+              </span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {under10Count > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWheelInitialOnlyNotPassed(true);
+                  setIsGameshowWheelOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-slate-950 font-black text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1"
+              >
+                <span>🎡</span>
+                <span>Quay nhóm Chưa Đạt</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCurrentFilter('all')}
+              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-800 border border-rose-300 font-bold text-xs transition-colors"
+            >
+              ✕ Xem tất cả lớp
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Podium Top 3 Banner (Visible when Top filter is active) */}
       {currentFilter === 'top' && students.length > 0 && (

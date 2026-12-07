@@ -46,8 +46,10 @@ export const StudentGrid: React.FC<StudentGridProps> = ({
       list = list.filter((s) => s.attendance === 'present');
     } else if (currentFilter === 'qualified') {
       list = list.filter((s) => (s.points || 0) >= minWheelPoints);
-    } else if (currentFilter === 'uncompleted') {
-      list = list.filter((s) => (s.points || 0) < minWheelPoints);
+    } else if (currentFilter === 'not_passed') {
+      list = list
+        .filter((s) => (s.points || 0) < 10)
+        .sort((a, b) => (a.points || 0) - (b.points || 0));
     } else if (currentFilter === 'absent') {
       list = list.filter((s) => s.attendance === 'absent');
     }

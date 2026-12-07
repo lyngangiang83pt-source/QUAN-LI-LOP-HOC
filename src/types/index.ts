@@ -26,7 +26,7 @@ export interface Criteria {
   pts: number;
 }
 
-export type FilterType = 'all' | 'top' | 'qualified' | 'uncompleted' | 'present' | 'absent';
+export type FilterType = 'all' | 'top' | 'qualified' | 'not_passed' | 'present' | 'absent';
 
 export interface ToastItem {
   id: string;
