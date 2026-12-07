@@ -31,6 +31,57 @@ export const exportScoreFileExcel = (students: Student[], className: string): vo
 };
 
 /**
+ * Xuất file Excel (.xlsx) danh sách riêng nhóm học sinh Chưa Đạt (< 10đ) để tiện theo dõi và kèm cặp
+ */
+export const exportNotPassedExcel = (students: Student[], className: string): number => {
+  const notPassedList = students
+    .filter((s) => (s.points || 0) < 10)
+    .sort((a, b) => (a.points || 0) - (b.points || 0));
+
+  if (notPassedList.length === 0) return 0;
+
+  const data = notPassedList.map((s, idx) => {
+    const pts = s.points !== undefined && s.points !== null ? s.points : 0;
+    const attText = s.attendance === 'present' ? 'Có mặt' : s.attendance === 'late' ? 'Muộn' : 'Vắng';
+    const assessment = getStudentAssessment(s);
+
+    return {
+      'STT': idx + 1,
+      'MÃ HS': s.id || '',
+      'HỌ VÀ TÊN': s.name || '',
+      'ĐIỂM HIỆN TẠI': pts,
+      'CÒN THIẾU ĐỂ ĐẠT (10đ)': Math.max(0, 10 - pts),
+      'SỐ LƯỢT VẮNG': s.absentCount || 0,
+      'ĐIỂM DANH HÔM NAY': attText,
+      'XẾP LOẠI TT22': assessment.label,
+      'GHI CHÚ GẦN NHẤT': s.lastNote || '',
+    };
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  worksheet['!cols'] = [
+    { wch: 6 },  // STT
+    { wch: 12 }, // MÃ HS
+    { wch: 28 }, // HỌ VÀ TÊN
+    { wch: 15 }, // ĐIỂM HIỆN TẠI
+    { wch: 24 }, // CÒN THIẾU ĐỂ ĐẠT (10đ)
+    { wch: 14 }, // SỐ LƯỢT VẮNG
+    { wch: 18 }, // ĐIỂM DANH HÔM NAY
+    { wch: 16 }, // XẾP LOẠI TT22
+    { wch: 35 }, // GHI CHÚ GẦN NHẤT
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  const safeSheetName = `ChuaDat_${className}`.replace(/[:\\/?*\[\]]/g, '_').slice(0, 31);
+  XLSX.utils.book_append_sheet(workbook, worksheet, safeSheetName);
+
+  const fileName = `DS_Chua_Dat_Lop_${className.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+
+  return notPassedList.length;
+};
+
+/**
  * Tải file mẫu Excel (.xlsx) chuẩn 3 cột để Thầy/Cô điền điểm và nạp lại vào phần mềm
  */
 export const downloadSampleScoreExcel = (): void => {

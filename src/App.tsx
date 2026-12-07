@@ -19,7 +19,8 @@ import { FindStudentByCodeModal } from './features/students/components/FindStude
 import { TT22AssessmentModal } from './features/students/components/TT22AssessmentModal';
 import { ResetHonorModal } from './features/classroom/components/ResetHonorModal';
 import { SupabaseConfigModal } from './features/supabase-sync/components/SupabaseConfigModal';
-import { exportScoreFileExcel } from './features/import-export/utils/csvExporter';
+import { exportScoreFileExcel, exportNotPassedExcel } from './features/import-export/utils/csvExporter';
+import { FileSpreadsheet } from 'lucide-react';
 import { Student } from './types';
 
 export const App: React.FC = () => {
@@ -107,6 +108,15 @@ export const App: React.FC = () => {
   const handleExportScoreFile = () => {
     exportScoreFileExcel(students, currentClass.name);
     showToast(`Đã xuất file Excel (.xlsx) bảng điểm 3 cột lớp ${currentClass.name} thành công! 📥`, 'success');
+  };
+
+  const handleExportNotPassedExcel = () => {
+    const exportedCount = exportNotPassedExcel(students, currentClass.name);
+    if (exportedCount > 0) {
+      showToast(`Đã xuất file Excel (.xlsx) danh sách ${exportedCount} học sinh Chưa Đạt (<10đ) lớp ${currentClass.name}! 📥`, 'success');
+    } else {
+      showToast('Lớp hiện không có học sinh nào Chưa Đạt (<10đ) để xuất Excel! 🎉', 'info');
+    }
   };
 
   const studentGridSectionRef = useRef<HTMLDivElement | null>(null);
@@ -211,19 +221,31 @@ export const App: React.FC = () => {
               </span>
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {under10Count > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWheelInitialOnlyNotPassed(true);
-                  setIsGameshowWheelOpen(true);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-slate-950 font-black text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1"
-              >
-                <span>🎡</span>
-                <span>Quay nhóm Chưa Đạt</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleExportNotPassedExcel}
+                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1.5"
+                  title="Xuất file Excel (.xlsx) danh sách riêng nhóm học sinh Chưa Đạt (<10đ)"
+                >
+                  <FileSpreadsheet size={14} />
+                  <span>Xuất Excel Chưa Đạt (&lt;10đ)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWheelInitialOnlyNotPassed(true);
+                    setIsGameshowWheelOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-slate-950 font-black text-xs shadow-xs transition-transform active:scale-95 flex items-center gap-1"
+                >
+                  <span>🎡</span>
+                  <span>Quay nhóm Chưa Đạt</span>
+                </button>
+              </>
             )}
             <button
               type="button"
